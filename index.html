@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RLC 회로 및 공진 주파수 시뮬레이터</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: #f4f6f9;
+            color: #333;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 25px;
+            padding: 20px;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            color: white;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        header h1 {
+            font-size: 24px;
+            margin-bottom: 5px;
+        }
+
+        header p {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        /* 메인 레이아웃: 테이블 구조 대용 (Flex/Grid 제한 우회 및 브라우저 호환성) */
+        .main-layout {
+            display: table;
+            width: 100%;
+            border-spacing: 20px 0;
+        }
+
+        .sidebar-cell {
+            display: table-cell;
+            width: 35%;
+            vertical-align: top;
+        }
+
+        .content-cell {
+            display: table-cell;
+            width: 65%;
+            vertical-align: top;
+        }
+
+        .card {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+
+        .card h2 {
+            font-size: 18px;
+            margin-bottom: 15px;
+            color: #1e3c72;
+            border-left: 4px solid #1e3c72;
+            padding-left: 10px;
+        }
+
+        /* 입력 폼 스타일 */
+        .input-group {
+            margin-bottom: 15px;
+        }
+
+        .input-group label {
+            display: block;
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 5px;
+            color: #555;
+        }
+
+        .input-group input[type="range"] {
+            width: 100%;
+            margin-top: 5px;
+        }
+
+        .input-value {
+            float: right;
+            font-weight: bold;
+            color: #2a5298;
+        }
+
+        /* 결과창 스타일 */
+        .result-item {
+            padding: 10px 0;
+            border-bottom: 1px solid #eee;
+            font-size: 15px;
+        }
+        .result-item:last-child {
+            border-bottom: none;
+        }
+        .result-item span {
+            float: right;
+            font-weight: bold;
+            color: #e74c3c;
+        }
+
+        /* 회로도 영역 시각화 */
+        .circuit-diagram {
+            text-align: center;
+            padding: 15px;
+            background: #f8f9fa;
+            border: 2px dashed #ccc;
+            border-radius: 8px;
+            font-weight: bold;
+            font-size: 16px;
+            color: #666;
+            margin-top: 10px;
+        }
+
+        .resonance-active {
+            background: #e8f8f5;
+            border-color: #2ecc71;
+            color: #27ae60;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(46, 204, 113, 0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(46, 204, 113, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(46, 204, 113, 0); }
+        }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+            width: 100%;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>RLC 직렬 회로 및 공진 주파수 시뮬레이터</h1>
+        <p>물리학Ⅰ 교류 회로 단원 연계 - 주파수에 따른 임피던스 및 전류 변화 분석</p>
+    </header>
+
+    <div class="main-layout">
+        <div class="sidebar-cell">
+            <div class="card">
+                <h2>회로 매개변수 설정</h2>
+                
+                <div class="input-group">
+                    <label>전압 입력 (V) <span class="input-value" id="v-val">220 V</span></label>
+                    <input type="range" id="param-v" min="10" max="300" value="220" step="10">
+                </div>
+
+                <div class="input-group">
+                    <label>저항 (R) <span class="input-value" id="r-val">100 Ω</span></label>
+                    <input type="range" id="param-r" min="10" max="500" value="100" step="10">
+                </div>
+
+                <div class="input-group">
+                    <label>인덕턴스 (L) <span class="input-value" id="l-val">0.5 H</span></label>
+                    <input type="range" id="param-l" min="0.1" max="2.0" value="0.5" step="0.1">
+                </div>
+
+                <div class="input-group">
+                    <label>커패시턴스 (C) <span class="input-value" id="c-val">10 μF</span></label>
+                    <input type="range" id="param-c" min="1" max="100" value="10" step="1">
+                </div>
+
+                <div class="input-group">
+                    <label>현재 전원 주파수 (f) <span class="input-value" id="f-val">60 Hz</span></label>
+                    <input type="range" id="param-f" min="10" max="200" value="60" step="1">
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>실시간 계산 결과</h2>
+                <div class="result-item">유도 리액턴스 (X_L): <span id="res-xl">0.0 Ω</span></div>
+                <div class="result-item">용량 리액턴스 (X_C): <span id="res-xc">0.0 Ω</span></div>
+                <div class="result-item">총 임피던스 (Z): <span id="res-z">0.0 Ω</span></div>
+                <div class="result-item">회로에 흐르는 전류 (I): <span id="res-i">0.0 A</span></div>
+                <div class="result-item" style="border-top: 2px solid #eee; margin-top: 5px; padding-top: 15px;">
+                    <strong>이론상 공진 주파수 (f_0):</strong> <span id="res-f0" style="color:#27ae60;">0.0 Hz</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="content-cell">
+            <div class="card">
+                <h2>현재 회로 상태 (직렬 연결)</h2>
+                <div id="circuit-box" class="circuit-diagram">
+                    [ 교류전원(~) ] --- [ 저항(R) ] --- [ 인덕터(L) ] --- [ 커패시터(C) ]
+                </div>
+                <p id="resonance-msg" style="text-align: center; font-size: 13px; margin-top: 8px; color: #666;">
+                    주파수를 조절하여 공진 조건(X_L = X_C)을 맞춰보세요.
+                </p>
+            </div>
+
+            <div class="card">
+                <h2>주파수-전류 특성 곡선 (그래프)</h2>
+                <div class="chart-container">
+                    <canvas id="frequencyChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // DOM 요소 가져오기
+    const inputV = document.getElementById('param-v');
+    const inputR = document.getElementById('param-r');
+    const inputL = document.getElementById('param-l');
+    const inputC = document.getElementById('param-c');
+    const inputF = document.getElementById('param-f');
+
+    const valV = document.getElementById('v-val');
+    const valR = document.getElementById('r-val');
+    const valL = document.getElementById('l-val');
+    const valC = document.getElementById('c-val');
+    const valF = document.getElementById('f-val');
+
+    const resXl = document.getElementById('res-xl');
+    const resXc = document.getElementById('res-xc');
+    const resZ = document.getElementById('res-z');
+    const resI = document.getElementById('res-i');
+    const resF0 = document.getElementById('res-f0');
+    const circuitBox = document.getElementById('circuit-box');
+    const resonanceMsg = document.getElementById('resonance-msg');
+
+    // Chart.js 초기 설정
+    const ctx = document.getElementById('frequencyChart').getContext('2d');
+    let frequencyChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: [], // 주파수 축 (X축)
+            datasets: [{
+                label: '주파수별 전류 변화 (A)',
+                data: [], // 전류 데이터 (Y축)
+                borderColor: '#1e3c72',
+                backgroundColor: 'rgba(30, 60, 114, 0.1)',
+                borderWidth: 2,
+                pointRadius: 0,
+                fill: true
+            }, {
+                label: '현재 주파수 위치',
+                data: [],
+                borderColor: '#e74c3c',
+                backgroundColor: '#e74c3c',
+                pointRadius: 6,
+                pointHoverRadius: 8,
+                showLine: false // 점으로만 표시
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                x: { 
+                    title: { display: true, text: '주파수 (Hz)' }
+                },
+                y: { 
+                    title: { display: true, text: '전류 (A)' },
+                    beginAtZero: true
+                }
+            }
+        }
+    });
+
+    // 계산 및 업데이트 메인 함수
+    function updateSimulation() {
+        // 1. 입력값 파싱 (C는 microFarad이므로 10^-6 처리)
+        const V = parseFloat(inputV.value);
+        const R = parseFloat(inputR.value);
+        const L = parseFloat(inputL.value);
+        const C = parseFloat(inputC.value) * 1e-6; 
+        const f = parseFloat(inputF.value);
+
+        // 슬라이더 옆 텍스트 업데이트
+        valV.innerText = V + " V";
+        valR.innerText = R + " Ω";
+        valL.innerText = L + " H";
+        valC.innerText = inputC.value + " μF";
+        valF.innerText = f + " Hz";
+
+        // 2. 물리 공식 기반 계산 수행
+        const omega = 2 * Math.PI * f;
+        const X_L = omega * L;
+        const X_C = 1 / (omega * C);
+        const Z = Math.sqrt(R*R + Math.pow(X_L - X_C, 2));
+        const I = V / Z;
+        
+        // 공진 주파수 계산: f0 = 1 / (2 * pi * sqrt(L * C))
+        const f0 = 1 / (2 * Math.PI * Math.sqrt(L * C));
+
+        // 3. 계산 결과 화면 출력
+        resXl.innerText = X_L.toFixed(1) + " Ω";
+        resXc.innerText = X_C.toFixed(1) + " Ω";
+        resZ.innerText = Z.toFixed(1) + " Ω";
+        resI.innerText = I.toFixed(2) + " A";
+        resF0.innerText = f0.toFixed(1) + " Hz";
+
+        // 4. 공진 상태 시각화 (현재 주파수가 공진주파수 오차범위 ±2Hz 이내일 때)
+        if (Math.abs(f - f0) <= 2) {
+            circuitBox.classList.add('resonance-active');
+            circuitBox.innerText = "★ 공진 상태 돌입! 전류 최대치 발생 ★";
+            resonanceMsg.innerText = "유도 리액턴스와 용량 리액턴스가 상쇄되어 임피던스가 최소(R)가 되었습니다.";
+            resonanceMsg.style.color = "#27ae60";
+            resonanceMsg.style.fontWeight = "bold";
+        } else {
+            circuitBox.classList.remove('resonance-active');
+            circuitBox.innerText = "[ 교류전원(~) ] --- [ 저항(R) ] --- [ 인덕터(L) ] --- [ 커패시터(C) ]";
+            resonanceMsg.innerText = "주파수를 조절하여 공진 조건(X_L = X_C)을 맞춰보세요.";
+            resonanceMsg.style.color = "#666";
+            resonanceMsg.style.fontWeight = "normal";
+        }
+
+        // 5. 그래프 데이터 플로팅 (X축: 10Hz부터 200Hz까지 계산)
+        const labels = [];
+        const currentData = [];
+        const pointerData = [];
+
+        for (let xF = 10; xF <= 200; xF += 2) {
+            labels.push(xF);
+            const w = 2 * Math.PI * xF;
+            const xl = w * L;
+            const xc = 1 / (w * C);
+            const z = Math.sqrt(R*R + Math.pow(xl - xc, 2));
+            const i = V / z;
+            currentData.push(i);
+
+            // 사용자가 선택한 현재 주파수 위치에 빨간 점 찍기
+            if (xF === Math.round(f / 2) * 2) {
+                pointerData.push(i);
+            } else {
+                pointerData.push(null);
+            }
+        }
+
+        // 차트 업데이트
+        frequencyChart.data.labels = labels;
+        frequencyChart.data.datasets[0].data = currentData;
+        frequencyChart.data.datasets[1].data = pointerData;
+        frequencyChart.update('none'); // 애니메이션 없이 부드럽게 업데이트
+    }
+
+    // 이벤트 리스너 등록 (슬라이더를 움직일 때마다 즉시 계산)
+    [inputV, inputR, inputL, inputC, inputF].forEach(element => {
+        element.addEventListener('input', updateSimulation);
+    });
+
+    // 페이지 로드 시 첫 실행
+    window.onload = updateSimulation;
+</script>
+
+</body>
+</html>
